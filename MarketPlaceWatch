@@ -1,0 +1,84 @@
+// ==UserScript==
+// @name         Torn Market Scraper & Summary
+// @namespace    http://tampermonkey.net/
+// @version      1.0
+// @description  Scrape bazaar listings and show a summary table
+// @author       You
+// @match        *.torn.com/page.php?sid=ItemMarket#*
+// @grant        none
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    // 1. Create the UI element for our summary
+    const summaryDiv = document.createElement('div');
+    summaryDiv.id = 'scraped-summary';
+    summaryDiv.style = `
+        position: fixed; top: 10px; right: 10px; z-index: 9999;
+        background: #333; color: #fff; padding: 15px; border-radius: 5px;
+        border: 2px solid #666; font-family: Arial, sans-serif; min-width: 250px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.5); font-size: 12px;
+    `;
+    summaryDiv.innerHTML = '<h3>Bazaar Summary</h3><div id="summary-content">Waiting for data...</div>';
+    document.body.appendChild(summaryDiv);
+
+    function scrapeData() {
+        // Target all listing rows
+        const rows = document.querySelectorAll('li.rowWrapper___OrFGK');
+        let results = [];
+
+        rows.forEach(row => {
+            // Target the specific random class names found in your HTML
+            const nameEl = row.querySelector('.honorName___JWG9U') || row.querySelector('.anonymous___P3s5s');
+            const priceEl = row.querySelector('.price___v8rRx');
+            const qtyEl = row.querySelector('.available___jtANf');
+
+            if (nameEl && priceEl && qtyEl) {
+                results.push({
+                    name: nameEl.innerText.trim(),
+                    price: priceEl.innerText.replace(/[^0-9]/g, ''), // Strip "$" and ","
+                    qty: qtyEl.innerText.replace(/[^0-9]/g, '')     // Strip ","
+                });
+            }
+        });
+
+        updateUI(results);
+    }
+
+    function updateUI(data) {
+        const content = document.getElementById('summary-content');
+        if (data.length === 0) {
+            content.innerHTML = "No listings found.";
+            return;
+        }
+
+        let html = '<table style="width:100%; border-collapse: collapse;">';
+        html += '<tr style="border-bottom: 1px solid #777"><th>Seller</th><th>Price</th><th>Qty</th></tr>';
+
+        data.forEach(item => {
+            html += `<tr style="border-bottom: 1px solid #444">
+                <td>${item.name}</td>
+                <td style="color: #85bb65">$${Number(item.price).toLocaleString()}</td>
+                <td>${item.qty}</td>
+            </tr>`;
+        });
+        html += '</table>';
+
+        // Calculate a quick total
+        const totalItems = data.reduce((sum, item) => sum + parseInt(item.qty), 0);
+        html += `<div style="margin-top:10px; font-weight:bold;">Total Items: ${totalItems}</div>`;
+
+        content.innerHTML = html;
+    }
+
+    // 2. Use the MutationObserver to watch for changes
+    // This ensures the summary updates whenever the market listings change
+    const observer = new MutationObserver(() => {
+        scrapeData();
+    });
+
+    // Start watching the body for changes in the bazaar list
+    observer.observe(document.body, { childList: true, subtree: true });
+
+})();
