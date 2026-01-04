@@ -4,7 +4,7 @@
 // @version      1.0
 // @description  Scrape bazaar listings and show a summary table
 // @author       You
-// @match        *.torn.com/page.php?sid=ItemMarket#*
+// @match        *.torn.com/page.php?sid=ItemMarket*
 // @grant        none
 // ==/UserScript==
 
